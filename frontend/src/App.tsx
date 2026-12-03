@@ -4,9 +4,18 @@ import { GeneratePage } from "./GeneratePage";
 import { LensPage } from "./LensPage";
 import { TrainPage } from "./TrainPage";
 import { DrawPage } from "./DrawPage";
+import { HelpPage } from "./HelpPage";
 
-type Workspace = "generate" | "draw" | "train" | "lens";
-const labels: Record<Workspace, string> = { generate: "Generate", draw: "Draw", train: "Training", lens: "Lens" };
+const workspaces = {
+  generate: { label: "Generate", icon: "◈" },
+  draw: { label: "Draw", icon: "✎" },
+  train: { label: "Training", icon: "▥" },
+  lens: { label: "Lens", icon: "◎" },
+  help: { label: "Help", icon: "?" },
+};
+
+type Workspace = keyof typeof workspaces;
+const workspaceTabs = Object.keys(workspaces) as Workspace[];
 
 export default function App() {
   const [workspace, setWorkspace] = useState<Workspace>("generate");
@@ -21,6 +30,11 @@ export default function App() {
   const [importErrors, setImportErrors] = useState<ImportError[]>([]);
   const [drawOriginal, setDrawOriginal] = useState<Molecule | null>(null);
   const [comparison, setComparison] = useState<{ original: Molecule; edited: Molecule } | null>(null);
+
+  function navigate(tab: Workspace) {
+    if (tab === "draw" && workspace !== "draw") setDrawOriginal(null);
+    setWorkspace(tab);
+  }
 
   async function onGenerate(n: number) {
     setLoading(true);
@@ -93,9 +107,9 @@ export default function App() {
         <div className="sidebar-group">
           <p className="sidebar-label">WORKSPACE</p>
           <nav className="side-nav" aria-label="Main navigation">
-            {(["generate", "draw", "train", "lens"] as Workspace[]).map((tab) => (
-              <button key={tab} type="button" className={workspace === tab ? "active" : ""} onClick={() => { if (tab === "draw" && workspace !== "draw") setDrawOriginal(null); setWorkspace(tab); }} aria-current={workspace === tab ? "page" : undefined}>
-                <span className="nav-icon" aria-hidden="true">{tab === "generate" ? "◈" : tab === "draw" ? "✎" : tab === "train" ? "▥" : "◎"}</span>{labels[tab]}
+            {workspaceTabs.map((tab) => (
+              <button key={tab} type="button" className={workspace === tab ? "active" : ""} onClick={() => navigate(tab)} aria-current={workspace === tab ? "page" : undefined}>
+                <span className="nav-icon" aria-hidden="true">{workspaces[tab].icon}</span>{workspaces[tab].label}
               </button>
             ))}
           </nav>
@@ -104,12 +118,12 @@ export default function App() {
       </aside>
       <div className="app-main">
         <header className="app-topbar">
-          <span>Workspace <span className="crumb-divider">/</span> <strong>{labels[workspace]}</strong></span>
+          <span>Workspace <span className="crumb-divider">/</span> <strong>{workspaces[workspace].label}</strong></span>
           {lensSelected ? <button className="current-selection" onClick={() => setWorkspace("lens")} title={lensSelected.smiles}>◎ &nbsp; {comparison ? "Molecule comparison" : `Selected: ${lensSelected.id}`} <span>View in Lens →</span></button> : <span className="topbar-note">No molecule selected</span>}
         </header>
         {workspace === "generate" ? (
           <GeneratePage quality={quality} molecules={molecules} sampler={sampler} importErrors={importErrors} modelStage={modelStage} onModelStageChange={(stage) => { setModelStage(stage); setMolecules([]); setQuality(null); setImportErrors([]); setSelectedId(null); setComparison(null); setDetailOpen(false); setError(null); }} loading={loading} error={error} selected={selected} detailOpen={detailOpen} onGenerate={onGenerate} onImport={onImport} onEditInDraw={() => { if (selected) { setDrawOriginal(selected); setDetailOpen(false); setWorkspace("draw"); } }} onSelect={(id) => { setSelectedId(id); setComparison(null); setDetailOpen(true); }} onCloseDetail={() => setDetailOpen(false)} onOpenLens={() => { setDetailOpen(false); setWorkspace("lens"); }} />
-        ) : workspace === "draw" ? <DrawPage initialSmiles={drawOriginal?.smiles ?? ""} loading={loading} onAnalyze={onDrawAnalyze} /> : workspace === "train" ? <TrainPage /> : <LensPage selected={lensSelected} original={comparison?.original ?? null} onOpenGenerate={() => setWorkspace("generate")} />}
+        ) : workspace === "draw" ? <DrawPage initialSmiles={drawOriginal?.smiles ?? ""} loading={loading} onAnalyze={onDrawAnalyze} /> : workspace === "train" ? <TrainPage /> : workspace === "help" ? <HelpPage onNavigate={navigate} /> : <LensPage selected={lensSelected} original={comparison?.original ?? null} onOpenGenerate={() => setWorkspace("generate")} />}
       </div>
     </div>
   );
